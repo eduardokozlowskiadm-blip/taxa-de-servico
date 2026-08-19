@@ -489,8 +489,10 @@ function calcEngine(config, roles, employees) {
     return s + (role ? role.points : 0);
   }, 0);
 
-  const divisor = divisorMode === "proportional" ? Math.max(somaPontosBase, 1) : totalPontosConfig;
-  const poolPontos = divisorMode === "proportional" ? Math.max(0, pool - totalFixos) : pool;
+  // Os valores fixos mensais são pagos pelo mesmo fundo dos colaboradores por pontos,
+  // então sempre saem do fundo ANTES de calcular o valor do ponto — em qualquer modo de divisor.
+  const divisor = divisorMode === "proportional" ? Math.max(somaPontosBase, 1) : Math.max(totalPontosConfig, 1);
+  const poolPontos = Math.max(0, pool - totalFixos);
   const vpp = poolPontos / divisor;
 
   const empData = employees.map((emp) => {
@@ -1414,9 +1416,8 @@ export default function App() {
                   <div style={{ background: t.bg, border: `1px solid ${t.border}`, borderRadius: 8, padding: "14px 18px", fontFamily: FONT_MONO, fontSize: 12.5, color: t.muted, lineHeight: 2.1 }}>
                     {totalDescontos > 0 && <div>Custos = <span style={{ color: t.red }}>{fmt(totalDescontos)}</span> → Taxa líquida = <span style={{ color: t.text, fontWeight: 600 }}>{fmt(totalTaxaLiq)}</span></div>}
                     <div>Fundo = {fmt(totalTaxaLiq)} × {fmtPct(distPct)} = <span style={{ color: t.text, fontWeight: 600 }}>{fmt(pool)}</span></div>
-                    {qtdFixos > 0 && calc.divisorMode === "proportional" && <div>Fundo para pontos = {fmt(pool)} − {fmt(totalFixos)} fixos = <span style={{ color: t.text, fontWeight: 600 }}>{fmt(calc.poolPontos)}</span></div>}
+                    {qtdFixos > 0 && <div>Fundo para pontos = {fmt(pool)} − {fmt(totalFixos)} fixos = <span style={{ color: t.text, fontWeight: 600 }}>{fmt(calc.poolPontos)}</span></div>}
                     <div>Valor por ponto = {fmt(calc.poolPontos)} ÷ {calc.divisor} pts = <span style={{ color: t.text, fontWeight: 600 }}>{fmt(valorPorPonto)}</span></div>
-                    {qtdFixos > 0 && calc.divisorMode !== "proportional" && <div>Valores fixos ({qtdFixos}) = <span style={{ color: t.purple, fontWeight: 600 }}>{fmt(totalFixos)}</span> pagos pelo fundo, fora dos pontos</div>}
                     <div>Retorno à Casa = {fmt(valDescPontosCasa)} ocorrências + {fmt(valDescAtestadoCasa)} atestados + {fmt(retDescontosPers)} descontos = <span style={{ color: t.red, fontWeight: 600 }}>{fmt(totalRetornoCasa)}</span></div>
                     <div>Bônus = pagos pela Casa ({fmt(totalBonusCasa)}) → não afetam o fundo</div>
                     <div>Saldo do fundo = {fmt(pool)} − {fmt(calc.totalPagoFundo)} pago − {fmt(totalRetornoCasa)} retornos = <span style={{ color: sobreDistribuicao ? t.red : t.orange, fontWeight: 600 }}>{fmt(calc.saldoFundo)}</span>{calc.saldoDestino === "casa" ? " → incluído na Casa" : " → aguarda decisão"}</div>
@@ -1587,7 +1588,7 @@ export default function App() {
                   <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 16 }}>
                     <Select label="Modo de valor por ponto" value={config.divisorMode || "fixed"} onChange={(v) => setConfig({ ...config, divisorMode: v })} t={t}
                       options={[{ value: "fixed", label: `Fixo — fundo ÷ ${config.totalPontos} pts configurados` }, { value: "proportional", label: "Proporcional — fundo (menos fixos) ÷ pts dos cadastrados" }]}
-                      hint={calc.divisorMode === "proportional" ? "Valores fixos mensais são reservados antes de dividir os pontos." : "Valores fixos mensais saem do saldo do fundo."} />
+                      hint="Valores fixos mensais são descontados do fundo antes de calcular o valor do ponto, em qualquer modo." />
                     <Select label="Destino do saldo do fundo" value={config.saldoDestino || "fundo"} onChange={(v) => setConfig({ ...config, saldoDestino: v })} t={t}
                       options={[{ value: "fundo", label: "Fica no fundo — gestor decide" }, { value: "casa", label: "Retorna à Casa automaticamente" }]} />
                   </div>
